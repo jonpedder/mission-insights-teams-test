@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mission Insights Teams Test</title>
+  <script src="https://res.cdn.office.net/teams-js/2.19.0/js/MicrosoftTeams.min.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #071824; color: #f4f7f9; }
+    #gate { min-height: 100%; display: grid; place-items: center; }
+    #gate[hidden], iframe[hidden] { display: none; }
+    .card { max-width: 32rem; margin: 1rem; padding: 2rem; background: #0c2231; border-top: 4px solid #f2a900; text-align: center; }
+    h1 { color: #f2a900; }
+    button { padding: .7rem 1rem; background: #f2a900; color: #071824; border: 0; font-weight: bold; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+    #error { color: #ffb2b2; }
+  </style>
+</head>
+<body>
+  <section id="gate" aria-live="polite">
+    <div class="card">
+      <h1>Mission Insights Teams Test</h1>
+      <p>Sign in with your ArcGIS account to open the read-only test application.</p>
+      <button id="signIn" disabled>Sign in with ArcGIS</button>
+      <p id="error" role="alert"></p>
+    </div>
+  </section>
+  <iframe id="app" title="Mission Insights Teams Test" hidden></iframe>
+  <script type="module">
+    import { startTeamsHost } from './src/teams-host.js';
+    try {
+      const { default: identityManager } = await import('https://js.arcgis.com/5.0/@arcgis/core/identity/IdentityManager.js');
+      startTeamsHost(identityManager);
+    } catch {
+      document.getElementById('error').textContent = 'Unable to load ArcGIS sign-in. Reload the page or contact the app owner.';
+    }
+  </script>
+</body>
+</html>

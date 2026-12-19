@@ -107,11 +107,11 @@ test("Teams credential verification supplies the authenticated username and dest
   }
 });
 
-test("both application pages initialize Teams and enforce test read-only mode", async () => {
+test("both application pages use hosted authentication and enforce test read-only mode", async () => {
   for (const name of ["index.html", "approval.html"]) {
     const text = await readFile(new URL(`../${name}`, import.meta.url), "utf8");
     assert.match(text, /assertReadOnlyWorkflowRequest\(path,method\)/);
-    assert.match(text, /initializeTeams\(\)\.then/);
+    assert.match(text, /isHostedPage\(\)\?Promise\.resolve\(false\):initializeTeams\(\)/);
     assert.match(text, /teamsMode\?await signInToTeams\(IdentityManager\)/);
     assert.match(text, /TEST · READ ONLY/);
     assert.match(text, /authNamespace:'mission-insights-teams-test'/);
@@ -121,6 +121,6 @@ test("both application pages initialize Teams and enforce test read-only mode", 
 test("channel configuration points to the isolated test application", async () => {
   const text = await readFile(new URL("../teams-config.html", import.meta.url), "utf8");
   assert.match(text, /pages\.config\.registerOnSaveHandler/);
-  assert.match(text, /contentUrl: "https:\/\/jonpedder\.github\.io\/mission-insights-teams-test\/index\.html"/);
+  assert.match(text, /contentUrl: "https:\/\/jonpedder\.github\.io\/mission-insights-teams-test\/teams-host\.html"/);
   assert.doesNotMatch(text, /github\.io\/ca_security_ops/);
 });

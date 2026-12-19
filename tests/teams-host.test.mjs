@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { consumeTeamsOAuthResult, prepareTeamsOAuthPopup } from '../src/teams-oauth.js';
+
+function storage() {
+  const entries = new Map();
+  return {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key)
+  };
+}
+
+test('host opens after authentication and closes the app when the credential expires', async () => {
+  const original = {
+    window: globalThis.window, document: globalThis.document, location: globalThis.location,
+    microsoftTeams: globalThis.microsoftTeams, fetch: globalThis.fetch,
+    setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: Date.now
+  };
+  const timers = new Map();
+  let time = 1700000000000;
+  let nextTimer = 0;
+  let credential;
+  const identityManager = {
+    registerToken(token) { credential = { ...token, destroy() { credential = null; } }; },
+    findCredential() { return credential; },
+    destroyCredentials() { credential = null; }
+  };
+  const button = { disabled: true, addEventListener(type, handler) { this.handler = handler; } };
+  const frame = { hidden: true, removeAttribute(name) { if (name === 'src') delete this.src; } };
+  const elements = { gate: { hidden: false }, app: frame, signIn: button, error: { textContent: '' } };
+  const popup = storage();
+  const teams = {
+    app: { async initialize() {} },
+    authentication: { async authenticate({ url }) {
+      const state = prepareTeamsOAuthPopup(popup, new URL(url).hash);
+      return consumeTeamsOAuthResult(popup, `?state=${state}&code=test-code`);
+    } }
+  };
+  const fetcher = async url => url.endsWith('/oauth2/token')
+    ? { ok: true, json: async () => ({ access_token: 'test-token', expires_in: 3600 }) }
+    : { ok: true, json: async () => ({ username: 'test-user' }) };
+  try {
+    globalThis.location = new URL('https://jonpedder.github.io/mission-insights-teams-test/teams-host.html');
+    globalThis.document = { getElementById: id => elements[id] };
+    globalThis.microsoftTeams = teams;
+    globalThis.fetch = fetcher;
+    globalThis.window = {
+      self: {}, top: {}, location, localStorage: storage(), crypto: webcrypto, fetch: fetcher,
+      require: (modules, resolve) => resolve(identityManager), addEventListener() {}
+    };
+    globalThis.setTimeout = (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; };
+    globalThis.clearTimeout = id => timers.delete(id);
+    Date.now = () => time;
+    const { startTeamsHost } = await import('../src/teams-host.js');
+    startTeamsHost(identityManager);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(button.disabled, false);
+    await button.handler();
+    assert.equal(frame.hidden, false);
+    assert.equal(elements.gate.hidden, true);
+    assert.match(frame.src, /arcgis-auth-origin=/);
+    const timer = [...timers.values()].find(entry => entry.delay === 3570000);
+    assert.ok(timer);
+    time += timer.delay;
+    timer.fn();
+    assert.equal(frame.hidden, true);
+    assert.equal(frame.src, undefined);
+    assert.equal(elements.gate.hidden, false);
+    assert.match(elements.error.textContent, /session expired/i);
+    assert.equal(credential, null);
+  } finally {
+    Object.assign(globalThis, {
+      window: original.window, document: original.document, location: original.location,
+      microsoftTeams: original.microsoftTeams, fetch: original.fetch,
+      setTimeout: original.setTimeout, clearTimeout: original.clearTimeout
+    });
+    Date.now = original.now;
+  }
+});

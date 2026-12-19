@@ -1,0 +1,8 @@
+#appContent { display: contents; }
+.auth-gate { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 1rem; background: #071824; color: #f4f7f9; }
+.auth-gate[hidden] { display: none; }
+.auth-gate-card { width: min(28rem, 100%); box-sizing: border-box; padding: 2rem; background: #0c2231; border-top: 4px solid #f2a900; text-align: center; }
+.auth-gate-card h1 { color: #f2a900; }
+.auth-gate-card button { padding: .7rem 1rem; background: #f2a900; color: #071824; border: 0; font-weight: bold; cursor: pointer; }
+.auth-gate-card button:disabled { opacity: .6; }
+.auth-gate-error { color: #ffb2b2; }
