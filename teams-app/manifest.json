@@ -1,0 +1,42 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "1.0.0",
+  "id": "ba30e5f2-0a15-4191-98f2-02d00520f6a0",
+  "developer": {
+    "name": "Jon Pedder",
+    "websiteUrl": "https://developers.arcgis.com/",
+    "privacyUrl": "https://jonpedder.github.io/mission-insights-teams-test/teams-test-privacy.html",
+    "termsOfUseUrl": "https://jonpedder.github.io/mission-insights-teams-test/teams-test-terms.html"
+  },
+  "name": {
+    "short": "Mission Insights Test",
+    "full": "Mission Insights Teams Test"
+  },
+  "description": {
+    "short": "Read-only Mission Insights Teams integration test.",
+    "full": "An isolated Teams integration test for viewing Mission Insights operational information. Workflow changes and Teams notifications are disabled."
+  },
+  "icons": {
+    "outline": "outline.png",
+    "color": "color.png"
+  },
+  "accentColor": "#003B5C",
+  "staticTabs": [
+    {
+      "entityId": "mission-insights-test",
+      "name": "Mission Insights Test",
+      "contentUrl": "https://jonpedder.github.io/mission-insights-teams-test/index.html",
+      "websiteUrl": "https://jonpedder.github.io/mission-insights-teams-test/index.html",
+      "scopes": ["personal"]
+    }
+  ],
+  "configurableTabs": [
+    {
+      "configurationUrl": "https://jonpedder.github.io/mission-insights-teams-test/teams-config.html",
+      "canUpdateConfiguration": false,
+      "scopes": ["team"]
+    }
+  ],
+  "validDomains": ["jonpedder.github.io", "publicsafety.maps.arcgis.com"]
+}

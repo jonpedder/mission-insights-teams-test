@@ -1,0 +1,386 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "msteams": { "width": "Full" },
+  "speak": "Mission Insights Watch Center notification for @{coalesce(triggerBody()?['incidentName'], 'a Watch Center incident')}. Priority is @{coalesce(triggerBody()?['priority'], 'not specified')} and the decision is @{coalesce(triggerBody()?['decision'], 'pending')}.",
+  "body": [
+    {
+      "type": "Container",
+      "bleed": true,
+      "backgroundImage": {
+        "url": "https://jonpedder.github.io/mission-insights-teams-test/assets/mission-insights-card-bg.png",
+        "fillMode": "Cover",
+        "horizontalAlignment": "Center",
+        "verticalAlignment": "Center"
+      },
+      "items": [
+        {
+          "type": "ColumnSet",
+          "columns": [
+            {
+              "type": "Column",
+              "width": "auto",
+              "verticalContentAlignment": "Center",
+              "items": [
+                {
+                  "type": "Image",
+                  "url": "https://jonpedder.github.io/mission-insights-teams-test/assets/mission-insights-shield.png",
+                  "altText": "Mission Insights shield",
+                  "size": "Medium",
+                  "horizontalAlignment": "Center"
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "width": "stretch",
+              "verticalContentAlignment": "Center",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "MISSION INSIGHTS",
+                  "size": "Large",
+                  "weight": "Bolder",
+                  "color": "Warning",
+                  "spacing": "None"
+                },
+                {
+                  "type": "TextBlock",
+                  "text": "A WATCH CENTER INTEGRATION",
+                  "size": "Small",
+                  "weight": "Bolder",
+                  "color": "Warning",
+                  "spacing": "Small"
+                },
+                {
+                  "type": "TextBlock",
+                  "text": "Global Situational Awareness",
+                  "size": "Small",
+                  "color": "Light",
+                  "wrap": true,
+                  "spacing": "Small"
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "width": "auto",
+              "verticalContentAlignment": "Center",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "WATCH CENTER",
+                  "size": "Small",
+                  "weight": "Bolder",
+                  "color": "Warning",
+                  "horizontalAlignment": "Right",
+                  "wrap": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "spacing": "Medium",
+      "items": [
+        { "type": "TextBlock", "text": "INCIDENT DECISION NOTIFICATION", "size": "Small", "weight": "Bolder", "color": "Warning", "spacing": "None" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['incidentName'], 'Watch Center Incident')}", "size": "ExtraLarge", "weight": "Bolder", "wrap": true, "spacing": "Small" },
+        { "type": "TextBlock", "text": "Triaged by watch officer @{coalesce(triggerBody()?['requestedBy'], 'Unknown user')}", "size": "Medium", "weight": "Bolder", "wrap": true, "spacing": "Small" }
+      ]
+    },
+    {
+      "type": "Container",
+      "separator": true,
+      "spacing": "Medium",
+      "isVisible": "@{not(empty(triggerBody()?['completionNotes']?['executive']))}",
+      "items": [
+        { "type": "TextBlock", "text": "SITUATION SUMMARY", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['summary'], 'No Watch Officer summary was supplied.')}", "wrap": true, "spacing": "Small" }
+      ]
+    },
+    {
+      "type": "Container",
+      "style": "emphasis",
+      "separator": true,
+      "spacing": "Medium",
+      "isVisible": "@{not(empty(triggerBody()?['completionNotes']?['executive']))}",
+      "items": [
+        { "type": "TextBlock", "text": "EXECUTIVE ENGAGEMENT", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['engagement'], 'Executive Awareness')}", "size": "Large", "weight": "Bolder", "color": "@{if(equals(triggerBody()?['completionNotes']?['executive']?['engagement'], 'Executive Action Required'), 'Attention', if(equals(triggerBody()?['completionNotes']?['executive']?['engagement'], 'Executive Advisory'), 'Warning', 'Good'))}", "wrap": true },
+        { "type": "FactSet", "facts": [
+          { "title": "Leadership action", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['leadershipAction'], 'Not Yet Assessed')}" },
+          { "title": "Incident status", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['incidentStatus'], 'Active')}" },
+          { "title": "Reviewed by", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['reviewedBy'], triggerBody()?['requestedBy'], 'Unknown user')}" },
+          { "title": "Last reviewed", "value": "@{formatDateTime(coalesce(triggerBody()?['completionNotes']?['executive']?['reviewedAt'], utcNow()), 'g')}" }
+        ] }
+      ]
+    },
+    {
+      "type": "Container",
+      "separator": true,
+      "spacing": "Medium",
+      "isVisible": "@{not(empty(triggerBody()?['completionNotes']?['executive']))}",
+      "items": [
+        { "type": "TextBlock", "text": "OPERATIONAL IMPACT", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "FactSet", "facts": [
+          { "title": "Impact level", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['impact']?['level'], 'Not Yet Assessed')}" },
+          { "title": "Affected infrastructure", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['impact']?['infrastructure'], 'Not Yet Assessed')}" },
+          { "title": "Operational disruption", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['impact']?['disruption'], 'Not Yet Assessed')}" },
+          { "title": "Geographic scope", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['impact']?['scope'], 'Not Yet Assessed')}" },
+          { "title": "Potential consequences", "value": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['impact']?['consequences'], 'Not Yet Assessed')}" }
+        ] }
+      ]
+    },
+    {
+      "type": "Container",
+      "separator": true,
+      "spacing": "Medium",
+      "isVisible": "@{not(empty(triggerBody()?['completionNotes']?['executive']))}",
+      "items": [
+        { "type": "TextBlock", "text": "RECOMMENDED ACTIONS", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "TextBlock", "text": "Watch Center", "weight": "Bolder" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['watchActions'], 'Not Yet Assessed')}", "wrap": true, "spacing": "Small" },
+        { "type": "TextBlock", "text": "Executive", "weight": "Bolder", "spacing": "Medium" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['completionNotes']?['executive']?['executiveActions'], 'Not Yet Assessed')}", "wrap": true, "spacing": "Small" },
+        { "type": "ActionSet", "isVisible": "@{not(empty(triggerBody()?['completionNotes']?['sop']?['url']))}", "actions": [
+          { "type": "Action.OpenUrl", "title": "Open Applicable SOP", "url": "@{triggerBody()?['completionNotes']?['sop']?['url']}" }
+        ] }
+      ]
+    },
+    {
+      "type": "ColumnSet",
+      "separator": true,
+      "spacing": "Medium",
+      "columns": [
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "CURRENT PRIORITY", "size": "Small", "weight": "Bolder", "isSubtle": true, "spacing": "None" },
+            { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['priority'], 'Not specified')}", "size": "Large", "weight": "Bolder", "color": "@{if(or(equals(toLower(coalesce(triggerBody()?['priority'], '')), 'critical'), equals(toLower(coalesce(triggerBody()?['priority'], '')), 'high')), 'Attention', if(equals(toLower(coalesce(triggerBody()?['priority'], '')), 'medium'), 'Warning', 'Good'))}", "wrap": true, "spacing": "Small" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "TextBlock", "text": "APPROVAL DECISION", "size": "Small", "weight": "Bolder", "isSubtle": true, "spacing": "None" },
+            { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['decision'], 'Pending')}", "size": "Large", "weight": "Bolder", "color": "@{if(equals(toLower(coalesce(triggerBody()?['decision'], '')), 'approved'), 'Good', if(or(equals(toLower(coalesce(triggerBody()?['decision'], '')), 'closed'), equals(toLower(coalesce(triggerBody()?['decision'], '')), 'rejected')), 'Attention', 'Warning'))}", "wrap": true, "spacing": "Small" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "separator": true,
+      "spacing": "Medium",
+      "isVisible": "@{not(equals(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score']), null))}",
+      "items": [
+        { "type": "TextBlock", "text": "MISSION IMPACT SCORE", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "TextBlock", "text": "@{concat(string(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), ' / 100 · ', coalesce(triggerBody()?['impactBand'], triggerBody()?['completionNotes']?['impact']?['band'], 'Unclassified'))}", "size": "Large", "weight": "Bolder", "color": "@{if(greaterOrEquals(int(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), 70), 'Attention', if(greaterOrEquals(int(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), 40), 'Warning', 'Good'))}", "wrap": true },
+        { "type": "ColumnSet", "spacing": "Small", "columns": [
+          { "type": "Column", "width": "auto", "items": [{ "type": "TextBlock", "text": "0", "size": "Small", "isSubtle": true }] },
+          { "type": "Column", "width": "stretch", "items": [{ "type": "TextBlock", "text": "@{concat(substring('■■■■■■■■■■■■■■■■■■■■', 0, div(add(int(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), 4), 5)), substring('□□□□□□□□□□□□□□□□□□□□', 0, sub(20, div(add(int(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), 4), 5))))}", "fontType": "Monospace", "size": "Medium", "horizontalAlignment": "Center", "wrap": false, "color": "@{if(greaterOrEquals(int(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), 70), 'Attention', if(greaterOrEquals(int(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score'], 0)), 40), 'Warning', 'Good'))}" }] },
+          { "type": "Column", "width": "auto", "items": [{ "type": "TextBlock", "text": "100", "size": "Small", "isSubtle": true, "horizontalAlignment": "Right" }] }
+        ] }
+      ]
+    },
+    {
+      "type": "Container",
+      "id": "impactFactorDetails",
+      "isVisible": false,
+      "separator": true,
+      "spacing": "Small",
+      "items": [
+        { "type": "TextBlock", "text": "IMPACT FACTORS", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "TextBlock", "text": "@{concat('Priority baseline ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['hazardSeverity'], 0)), ' · Mission assets ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['criticalAssets'], 0)), ' · People ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['populationExposure'], 0)), ' · Footprint ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['geographicExposure'], 0)))}", "size": "Small", "isSubtle": true, "wrap": true },
+        { "type": "TextBlock", "text": "@{concat('Continuity ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['operationalDisruption'], 0)), ' · Direction ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['trend'], 0)), ' · Evidence ', string(coalesce(triggerBody()?['completionNotes']?['impact']?['factors']?['confidence'], 0)))}", "size": "Small", "isSubtle": true, "wrap": true }
+      ]
+    },
+    {
+      "type": "Container",
+      "style": "emphasis",
+      "separator": true,
+      "spacing": "Medium",
+      "id": "demographicDetails",
+      "isVisible": false,
+      "items": [
+        { "type": "TextBlock", "text": "ARCGIS DEMOGRAPHIC SNAPSHOT", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "FactSet", "facts": [
+          { "title": "Profile", "value": "@{coalesce(triggerBody()?['completionNotes']?['demographics']?['profile'], 'Emergency Information')}" },
+          { "title": "Study area", "value": "@{coalesce(triggerBody()?['completionNotes']?['demographics']?['studyArea'], 'Not specified')}" },
+          { "title": "Total population", "value": "@{formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['totalPopulation'], 0)), 'N0')}" },
+          { "title": "Daytime population", "value": "@{formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['daytimePopulation'], 0)), 'N0')}" },
+          { "title": "Households", "value": "@{formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['totalHouseholds'], 0)), 'N0')}" },
+          { "title": "Children / seniors", "value": "@{concat(formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['childPopulation'], 0)), 'N0'), ' / ', formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['seniorPopulation'], 0)), 'N0'))}" },
+          { "title": "Below poverty", "value": "@{formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['householdsBelowPoverty'], 0)), 'N0')}" },
+          { "title": "No internet", "value": "@{formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['noInternetAccess'], 0)), 'N0')}" },
+          { "title": "Disability", "value": "@{formatNumber(int(coalesce(triggerBody()?['completionNotes']?['demographics']?['metrics']?['householdsWithDisability'], 0)), 'N0')}" }
+        ] },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['completionNotes']?['demographics']?['source'], 'ArcGIS GeoEnrichment')}", "size": "Small", "isSubtle": true, "wrap": true }
+      ]
+    },
+    {
+      "type": "Container",
+      "style": "emphasis",
+      "separator": true,
+      "spacing": "Medium",
+      "id": "operationalContext",
+      "isVisible": false,
+      "items": [
+        { "type": "TextBlock", "text": "OPERATIONAL CONTEXT", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        {
+          "type": "FactSet",
+          "spacing": "Small",
+          "facts": [
+            { "title": "Incident type", "value": "@{coalesce(triggerBody()?['incidentType'], 'Not specified')}" },
+            { "title": "Source", "value": "@{coalesce(triggerBody()?['source'], 'Not specified')}" },
+            { "title": "Location", "value": "@{coalesce(triggerBody()?['location'], 'Not specified')}" },
+            { "title": "Watch area", "value": "@{coalesce(triggerBody()?['watchArea'], triggerBody()?['operationalArea'], 'Not specified')}" },
+            { "title": "Alert ID", "value": "@{coalesce(triggerBody()?['alertId'], 'Not available')}" },
+            { "title": "Workflow job", "value": "@{coalesce(triggerBody()?['jobId'], 'Not available')}" }
+          ]
+        },
+        {
+          "type": "TextBlock",
+          "text": "@{concat('[', coalesce(triggerBody()?['sopTitle'], triggerBody()?['completionNotes']?['sop']?['title'], 'Applicable SOP'), '](', if(empty(triggerBody()?['sopUrl']), if(startsWith(trim(string(coalesce(triggerBody()?['completionNotes'], ''))), '{'), triggerBody()?['completionNotes']?['sop']?['url'], triggerBody()?['completionNotes']), triggerBody()?['sopUrl']), ')')}",
+          "isVisible": "@{not(empty(if(empty(triggerBody()?['sopUrl']), if(startsWith(trim(string(coalesce(triggerBody()?['completionNotes'], ''))), '{'), triggerBody()?['completionNotes']?['sop']?['url'], triggerBody()?['completionNotes']), triggerBody()?['sopUrl'])))}",
+          "wrap": true,
+          "spacing": "Small"
+        },
+        {
+          "type": "ActionSet",
+          "isVisible": "@{not(empty(if(empty(triggerBody()?['sopUrl']), if(startsWith(trim(string(coalesce(triggerBody()?['completionNotes'], ''))), '{'), triggerBody()?['completionNotes']?['sop']?['url'], triggerBody()?['completionNotes']), triggerBody()?['sopUrl'])))}",
+          "actions": [
+            { "type": "Action.OpenUrl", "title": "Open Applicable SOP", "url": "@{if(empty(triggerBody()?['sopUrl']), if(startsWith(trim(string(coalesce(triggerBody()?['completionNotes'], ''))), '{'), triggerBody()?['completionNotes']?['sop']?['url'], triggerBody()?['completionNotes']), triggerBody()?['sopUrl'])}" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "separator": true,
+      "spacing": "Medium",
+      "id": "incidentDescription",
+      "isVisible": false,
+      "items": [
+        { "type": "TextBlock", "text": "INCIDENT DESCRIPTION", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['incidentDescription'], 'No incident description was supplied.')}", "wrap": true, "spacing": "Small" }
+      ]
+    },
+    {
+      "type": "Container",
+      "separator": true,
+      "spacing": "Medium",
+      "id": "watchAssessment",
+      "isVisible": false,
+      "items": [
+        { "type": "TextBlock", "text": "WATCH OFFICER ASSESSMENT", "size": "Small", "weight": "Bolder", "color": "Warning" },
+        {
+          "type": "FactSet",
+          "facts": [
+            { "title": "Decision", "value": "@{coalesce(triggerBody()?['decision'], 'Pending')}" },
+            { "title": "Priority", "value": "@{coalesce(triggerBody()?['priority'], 'Not specified')}" },
+            { "title": "Reviewed by", "value": "@{coalesce(triggerBody()?['requestedBy'], 'Unknown user')}" }
+          ]
+        },
+        { "type": "TextBlock", "text": "Analyst notes", "weight": "Bolder", "spacing": "Medium" },
+        { "type": "TextBlock", "text": "@{coalesce(triggerBody()?['decisionNote'], 'No analyst notes were supplied.')}", "wrap": true, "spacing": "Small" }
+      ]
+    },
+    {
+      "type": "ActionSet",
+      "separator": true,
+      "spacing": "Small",
+      "actions": [
+        {
+          "type": "Action.ToggleVisibility",
+          "title": "More controls",
+          "tooltip": "Show or hide impact, incident-record, demographic, and source controls.",
+          "targetElements": ["controlRow"]
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "id": "controlRow",
+      "isVisible": false,
+      "spacing": "None",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "spacing": "Small",
+          "columns": [
+        {
+          "type": "Column",
+          "width": "stretch",
+          "isVisible": "@{not(equals(coalesce(triggerBody()?['impactScore'], triggerBody()?['completionNotes']?['impact']?['score']), null))}",
+          "items": [
+            { "type": "ActionSet", "spacing": "None", "actions": [
+              { "type": "Action.ToggleVisibility", "title": "Impact factors", "tooltip": "Show or hide the Mission Impact factor breakdown.", "targetElements": ["impactFactorDetails"] }
+            ] }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "items": [
+            { "type": "ActionSet", "spacing": "None", "actions": [
+              { "type": "Action.ToggleVisibility", "title": "Incident record", "tooltip": "Show or hide operational context, incident description, and Watch Officer assessment.", "targetElements": ["operationalContext", "incidentDescription", "watchAssessment"] }
+            ] }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "isVisible": "@{not(empty(triggerBody()?['completionNotes']?['demographics']))}",
+          "items": [
+            { "type": "ActionSet", "spacing": "None", "actions": [
+              { "type": "Action.ToggleVisibility", "title": "Demographics", "tooltip": "Show or hide the retained ArcGIS demographic snapshot.", "targetElements": ["demographicDetails"] }
+            ] }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "isVisible": "@{not(empty(if(empty(triggerBody()?['incidentSourceUrl']), triggerBody()?['completionNotes']?['links']?['incidentSourceUrl'], triggerBody()?['incidentSourceUrl'])))}",
+          "items": [
+            { "type": "ActionSet", "spacing": "None", "actions": [
+              {
+                "type": "Action.OpenUrl",
+                "title": "Incident source",
+                "tooltip": "Open the original incident source in a browser.",
+                "url": "@{if(empty(triggerBody()?['incidentSourceUrl']), triggerBody()?['completionNotes']?['links']?['incidentSourceUrl'], triggerBody()?['incidentSourceUrl'])}"
+              }
+            ] }
+          ]
+        }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "style": "emphasis",
+      "separator": true,
+      "spacing": "Medium",
+      "bleed": true,
+      "items": [
+        { "type": "TextBlock", "text": "MISSION INSIGHTS · OPERATIONAL WORKFLOW RECORD", "size": "Small", "weight": "Bolder", "color": "Warning", "horizontalAlignment": "Center", "wrap": true },
+        { "type": "TextBlock", "text": "Powered by ArcGIS Velocity and ArcGIS Workflow Manager", "size": "Small", "isSubtle": true, "horizontalAlignment": "Center", "wrap": true, "spacing": "Small" },
+        { "type": "TextBlock", "text": "For authorized Watch Center personnel", "size": "Small", "isSubtle": true, "horizontalAlignment": "Center", "wrap": true, "spacing": "Small" }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Open in Mission Insights",
+      "url": "@{if(empty(triggerBody()?['missionInsightsUrl']), coalesce(triggerBody()?['completionNotes']?['links']?['missionInsightsUrl'], 'https://jonpedder.github.io/mission-insights-teams-test/approval.html'), triggerBody()?['missionInsightsUrl'])}"
+    }
+  ]
+}
