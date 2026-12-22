@@ -30,6 +30,10 @@ Automated tests do not establish that live Teams sign-in, hosted redirects, perm
 
 ## Test results
 
-Before the persistent-host prototype, the app owner confirmed standalone Operations sign-in and Approval loading, and personal-app and standard-channel sign-in and Approval navigation in Teams desktop and browser. The owner also confirmed desktop and browser channel-tab sign-out and refresh, disabled Approval and Demographics controls, and loaded Operations map and alert information. The SDK-backed restore implementation is covered by automated host tests but has not yet been deployed or live-tested in Teams.
+Before the persistent-host prototype, the app owner confirmed standalone Operations sign-in and Approval loading, and personal-app and standard-channel sign-in and Approval navigation in Teams desktop and browser. The owner also confirmed desktop and browser channel-tab sign-out and refresh, disabled Approval and Demographics controls, and loaded Operations map and alert information.
+
+With the SDK-backed restore deployed, the app owner signed in on new Teams desktop and confirmed Mission Insights reopened without another sign-in on repeated switches to Asset Management Test and back. Mission Insights took longer to load than Asset Management and showed a blue spinner for about eight seconds on a repeat switch. The apps showed different reload indicators; the source of the delay was not measured. Sign-out, expiry, full Teams restart, and Teams browser recovery have not yet been retested with SDK-backed restore.
+
+The hosted Operations page starts loading its map after authentication without waiting for the display-name lookup. Compare time to the Operations screen and time to the first alerts separately when retesting; this change does not remove Teams startup, ArcGIS credential verification, or map and alert requests.
 
 Private and shared channels, including external-member access, remain untested. The account used for testing was not confirmed to be read-only; the test app's client-side safeguards do not replace service permissions.

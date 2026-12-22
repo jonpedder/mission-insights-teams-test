@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { assertReadOnlyWorkflowRequest } from "../src/read-only.js";
 import { authenticateTeamsOAuth, consumeTeamsOAuthResult, prepareTeamsOAuthPopup, teamsOAuth } from "../src/teams-oauth.js";
 import { signInToTeams } from "../src/teams-auth.js";
@@ -116,6 +117,40 @@ test("both application pages use hosted authentication and enforce test read-onl
     assert.match(text, /TEST · READ ONLY/);
     assert.match(text, /authNamespace:'mission-insights-teams-test'/);
   }
+});
+
+test("hosted Operations starts the map after authentication without waiting for the profile", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function authenticate(");
+  const end = html.indexOf("function createAnalysisPanel(", start);
+  const elements = { authScreen: { hidden: false }, authError: {}, authLoading: {}, signInBtn: {} };
+  const app = { inert: true };
+  let resolveCredential;
+  const credential = new Promise(resolve => { resolveCredential = resolve; });
+  let resolveProfile;
+  const profile = new Promise(resolve => { resolveProfile = resolve; });
+  let mapStarted = false;
+  const authenticate = runInNewContext(`${html.slice(start, end)}\nauthenticate;`, {
+    $: id => elements[id],
+    document: { querySelector: () => app },
+    teamsMode: false,
+    IdentityManager: { checkSignInStatus: () => credential },
+    PORTAL: "https://example.com",
+    state: {},
+    isHostedPage: () => true,
+    loadAuthenticatedUser: () => profile,
+    init: () => { mapStarted = true; }
+  });
+  const signIn = authenticate();
+  assert.equal(app.inert, true);
+  assert.equal(mapStarted, false);
+  resolveCredential({});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(elements.authScreen.hidden, true);
+  assert.equal(app.inert, false);
+  assert.equal(mapStarted, true);
+  resolveProfile();
+  await signIn;
 });
 
 test("channel configuration points to the isolated test application", async () => {
