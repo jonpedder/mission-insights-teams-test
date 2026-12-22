@@ -10,6 +10,28 @@ export function startTeamsHost(identityManager) {
   const base = new URL('../', import.meta.url);
   const paths = ['index.html', 'approval.html', 'settings.html'].map(name => new URL(name, base).pathname);
   let expiryTimer;
+  let suspensionWarning = '';
+
+  function registerSuspensionHandlers() {
+    const lifecycle = microsoftTeams.app.lifecycle;
+    if (typeof lifecycle?.registerBeforeSuspendOrTerminateHandler !== 'function' ||
+        typeof lifecycle?.registerOnResumeHandler !== 'function') {
+      suspensionWarning = 'This Teams client may require sign-in again after switching tabs.';
+      error.textContent = suspensionWarning;
+      return;
+    }
+    try {
+      lifecycle.registerBeforeSuspendOrTerminateHandler(() => {});
+      lifecycle.registerOnResumeHandler(() => {
+        registerSuspensionHandlers();
+        microsoftTeams.app.notifySuccess();
+      });
+      suspensionWarning = '';
+    } catch {
+      suspensionWarning = 'Teams could not enable app suspension; switching tabs may require sign-in again.';
+      error.textContent = suspensionWarning;
+    }
+  }
 
   function signOut(reason) {
     clearTimeout(expiryTimer);
@@ -42,12 +64,12 @@ export function startTeamsHost(identityManager) {
 
   button.addEventListener('click', async () => {
     button.disabled = true;
-    error.textContent = '';
+    error.textContent = suspensionWarning;
     try {
       const credential = await signInToTeams(identityManager);
       openApp(credential);
     } catch {
-      error.textContent = 'Sign-in failed or was cancelled. Please try again.';
+      error.textContent = [suspensionWarning, 'Sign-in failed or was cancelled. Please try again.'].filter(Boolean).join(' ');
     } finally {
       button.disabled = false;
     }
@@ -55,6 +77,7 @@ export function startTeamsHost(identityManager) {
 
   initializeTeams().then(isTeams => {
     if (!isTeams) throw new Error('Open this test app in Microsoft Teams.');
+    registerSuspensionHandlers();
     window.addEventListener('message', createHostMessageHandler({
       frame, origin: location.origin, allowedPaths: paths,
       getCredential: () => identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`),

@@ -22,6 +22,11 @@ test('host opens after authentication and closes the app when the credential exp
   let time = 1700000000000;
   let nextTimer = 0;
   let credential;
+  let beforeSuspend;
+  let onResume;
+  let beforeSuspendRegistrations = 0;
+  let onResumeRegistrations = 0;
+  let resumeNotifications = 0;
   const identityManager = {
     registerToken(token) { credential = { ...token, destroy() { credential = null; } }; },
     findCredential() { return credential; },
@@ -32,7 +37,20 @@ test('host opens after authentication and closes the app when the credential exp
   const elements = { gate: { hidden: false }, app: frame, signIn: button, error: { textContent: '' } };
   const popup = storage();
   const teams = {
-    app: { async initialize() {} },
+    app: {
+      async initialize() {},
+      lifecycle: {
+        registerBeforeSuspendOrTerminateHandler(handler) {
+          beforeSuspend = handler;
+          beforeSuspendRegistrations += 1;
+        },
+        registerOnResumeHandler(handler) {
+          onResume = handler;
+          onResumeRegistrations += 1;
+        }
+      },
+      notifySuccess() { resumeNotifications += 1; }
+    },
     authentication: { async authenticate({ url }) {
       const state = prepareTeamsOAuthPopup(popup, new URL(url).hash);
       return consumeTeamsOAuthResult(popup, `?state=${state}&code=test-code`);
@@ -57,10 +75,23 @@ test('host opens after authentication and closes the app when the credential exp
     startTeamsHost(identityManager);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(button.disabled, false);
+    assert.equal(typeof beforeSuspend, 'function');
+    assert.equal(typeof onResume, 'function');
+    assert.equal(beforeSuspendRegistrations, 1);
+    assert.equal(onResumeRegistrations, 1);
     await button.handler();
     assert.equal(frame.hidden, false);
     assert.equal(elements.gate.hidden, true);
     assert.match(frame.src, /arcgis-auth-origin=/);
+    const activeFrameUrl = frame.src;
+    const resume = onResume;
+    resume({ contentUrl: location.href, entityId: 'mission-insights-teams-test' });
+    assert.equal(frame.src, activeFrameUrl);
+    assert.equal(frame.hidden, false);
+    assert.equal(elements.gate.hidden, true);
+    assert.equal(resumeNotifications, 1);
+    assert.equal(beforeSuspendRegistrations, 2);
+    assert.equal(onResumeRegistrations, 2);
     const timer = [...timers.values()].find(entry => entry.delay === 3570000);
     assert.ok(timer);
     time += timer.delay;
