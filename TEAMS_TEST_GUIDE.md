@@ -36,4 +36,6 @@ With the SDK-backed restore deployed, the app owner signed in on new Teams deskt
 
 The hosted Operations page starts loading its map after authentication without waiting for the display-name lookup. Compare time to the Operations screen and time to the first alerts separately when retesting; this change does not remove Teams startup, ArcGIS credential verification, or map and alert requests.
 
+The Operations map now applies its saved incident-time filter to the Web Map before creating the view, and its incident-list query requests only the fields used for the queue. This is intended to prevent initial drawing of out-of-range points; live performance with the authorized service still needs retesting.
+
 Private and shared channels, including external-member access, remain untested. The account used for testing was not confirmed to be read-only; the test app's client-side safeguards do not replace service permissions.
