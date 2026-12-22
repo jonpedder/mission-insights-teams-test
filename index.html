@@ -130,13 +130,15 @@ async function init(){
   if(view)return;
   const extent=(xmin,ymin,xmax,ymax)=>new Extent({xmin,ymin,xmax,ymax,spatialReference:{wkid:4326}}),californiaExtent=extent(-124.6,32.4,-114.0,42.1);
   map=new WebMap({portalItem:{id:WEBMAP_ID,portal:{url:PORTAL}}});
-  await map.loadAll();
-  startupMark('Web Map and layers loaded');
+  await map.load();
+  startupMark('Web Map loaded');
   originalBasemap=map.basemap?.clone();
   applyConfiguredBasemap();
   layer=map.layers.find(x=>x.title==='Watch Alerts');
   watchAreasLayer=map.layers.find(x=>x.title==='Watch Areas');
   if(!layer||!watchAreasLayer)throw new Error('The Watch Center Web Map is missing a required layer.');
+  await layer.load();
+  startupMark('Watch Alerts layer loaded');
   baseAlertDefinitionExpression=layer.definitionExpression||'';
   const where=alertWhere(state.hours);
   layer.definitionExpression=where;
@@ -157,10 +159,9 @@ async function init(){
   webMapAnalysisExpand.watch('expanded',expanded=>{if(!expanded){view.container.style.cursor='default';const surface=view.container.querySelector('.esri-view-surface');if(surface)surface.style.cursor='default'}});
   view.ui.add([expandWidget(layerList,'layers','Layers'),expandWidget(basemapGallery,'basemap','Basemaps'),expandWidget(bookmarks,'bookmark','Bookmarks'),expandWidget(analysis.panel,'measure','Measure'),webMapAnalysisExpand],'top-right');
   window.__app.widgets={layerList,basemapGallery,home,search,bookmarks,measurement,webMapAnalysisExpand};
-  layerView=await view.whenLayerView(layer);
-  startupMark('Watch Alerts layer view ready');
-  await loadAlerts(false,where);
-  startupMark('alerts loaded');
+  // The alert query does not need the layer view; refresh() applies the map filter once it exists.
+  const layerViewReady=view.whenLayerView(layer).then(lv=>{layerView=lv;startupMark('Watch Alerts layer view ready');if(state.lastRefresh)refresh()});
+  await Promise.all([loadAlerts(false,where).then(()=>startupMark('alerts loaded')),layerViewReady]);
   startAutoRefresh();
   await view.goTo(californiaExtent,{duration:0});
   view.on('click',async e=>{const h=await view.hitTest(e,{include:layer}),g=h.results.find(r=>r.graphic?.layer===layer)?.graphic;if(g)selectIncident(String(g.attributes.alertid||g.attributes.globalid||g.attributes.objectid),false)});

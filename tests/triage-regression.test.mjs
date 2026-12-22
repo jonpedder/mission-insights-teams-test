@@ -78,7 +78,9 @@ test('Operations applies the incident time range before the map starts drawing',
   assert.ok(init.indexOf('layer.definitionExpression=where') < init.indexOf('view=new MapView'));
   assert.match(init, /baseAlertDefinitionExpression=layer\.definitionExpression\|\|''/);
   assert.match(html, /function alertWhere\(hours\).*baseAlertDefinitionExpression/);
-  assert.match(init, /await loadAlerts\(false,where\)/);
+  assert.doesNotMatch(init, /map\.loadAll\(\)/);
+  assert.ok(init.indexOf('await layer.load()') < init.indexOf('layer.definitionExpression=where'));
+  assert.match(init, /Promise\.all\(\[loadAlerts\(false,where\)[^\]]*,layerViewReady\]\)/);
   assert.match(html, /queryFeatures\(\{where,outFields:alertFeatureFields,returnGeometry:true/);
   assert.doesNotMatch(html, /const result=await layer\.queryFeatures\(\{where,outFields:\['\*'\]/);
 });

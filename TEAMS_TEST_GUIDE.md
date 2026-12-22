@@ -40,4 +40,6 @@ The Operations map now applies its saved incident-time filter to the Web Map bef
 
 After that change, the app owner reported fast loading of the map layers and alert data, and a blue spinner lasting about 5 seconds. Temporary console timing marks are enabled to locate the remaining delay: the host page logs `[Mission host startup]` lines, and the Operations iframe logs `[Mission startup]` lines. Each document measures from its own start, so add the host's "Operations iframe requested" time to the Operations times.
 
+A restored-session run measured about 1.3 seconds in the host and about 5.5 seconds in Operations; loading every Web Map layer before creating the map took about 3.2 seconds. Operations now loads only the Web Map and Watch Alerts layer before creating the map, lets the map load other layers while drawing, and queries alerts while the Watch Alerts layer view is created.
+
 Private and shared channels, including external-member access, remain untested. The account used for testing was not confirmed to be read-only; the test app's client-side safeguards do not replace service permissions.
