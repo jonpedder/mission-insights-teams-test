@@ -11,6 +11,49 @@ export async function initializeTeams() {
   }
 }
 
+async function getArcGISUsername(credential, fetcher) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetcher(`${teamsOAuth.portalUrl}/sharing/rest/community/self`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${credential.token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: "f=json",
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      signal: controller.signal
+    });
+    if ([401, 498, 499].includes(response.status)) return null;
+    if (!response.ok) throw new Error("ArcGIS credential verification failed.");
+    const user = await response.json();
+    if ([498, 499].includes(user.error?.code)) return null;
+    if (user.error || typeof user.username !== "string" || !user.username) {
+      throw new Error("ArcGIS credential verification failed.");
+    }
+    return user.username;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function restoreTeamsCredential(identityManager, state, fetcher = globalThis.fetch) {
+  identityManager.initialize(state);
+  const credential = identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`);
+  if (!credential?.token || !Number.isFinite(credential.expires) || credential.expires <= Date.now() + 30000) {
+    return null;
+  }
+
+  const username = await getArcGISUsername(credential, fetcher);
+  if (!username ||
+      identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`) !== credential ||
+      !Number.isFinite(credential.expires) || credential.expires <= Date.now()) {
+    return null;
+  }
+  credential.userId = username;
+  return credential;
+}
+
 export async function signInToTeams(identityManager) {
   const result = await authenticateTeamsOAuth({
     teams: microsoftTeams,
@@ -34,31 +77,17 @@ export async function signInToTeams(identityManager) {
   if (!credential || credential.token !== result.accessToken) {
     throw new Error("ArcGIS credential registration failed.");
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
   try {
-    const response = await fetch(`${teamsOAuth.portalUrl}/sharing/rest/community/self`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${credential.token}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: "f=json",
-      cache: "no-store",
-      credentials: "omit",
-      redirect: "error",
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error("ArcGIS credential verification failed.");
-    const user = await response.json();
-    if (user.error || typeof user.username !== "string" || !user.username ||
+    const username = await getArcGISUsername(credential, window.fetch.bind(window));
+    if (!username ||
         identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`) !== credential ||
         !Number.isFinite(credential.expires) || credential.expires <= Date.now()) {
       throw new Error("ArcGIS credential verification failed.");
     }
-    credential.userId = user.username;
+    credential.userId = username;
     return credential;
   } catch {
     credential.destroy();
     throw new Error("ArcGIS credential could not be verified.");
-  } finally {
-    clearTimeout(timer);
   }
 }

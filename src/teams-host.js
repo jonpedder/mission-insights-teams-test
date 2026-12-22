@@ -1,6 +1,8 @@
-import { initializeTeams, signInToTeams } from './teams-auth.js';
+import { initializeTeams, restoreTeamsCredential, signInToTeams } from './teams-auth.js';
 import { teamsOAuth } from './teams-oauth.js';
 import { createHostMessageHandler } from './teams-host-bridge.js';
+
+const identityStorageKey = 'mission-insights-teams-test-identity-v1';
 
 export function startTeamsHost(identityManager) {
   const gate = document.getElementById('gate');
@@ -11,6 +13,30 @@ export function startTeamsHost(identityManager) {
   const paths = ['index.html', 'approval.html', 'settings.html'].map(name => new URL(name, base).pathname);
   let expiryTimer;
   let suspensionWarning = '';
+
+  function readStoredIdentity() {
+    const serialized = window.localStorage.getItem(identityStorageKey);
+    if (serialized === null) return null;
+    let state;
+    try {
+      state = JSON.parse(serialized);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      window.localStorage.removeItem(identityStorageKey);
+      return null;
+    }
+    if (!state || typeof state !== 'object' || Array.isArray(state)) {
+      window.localStorage.removeItem(identityStorageKey);
+      return null;
+    }
+    return state;
+  }
+
+  function saveIdentity() {
+    const serialized = JSON.stringify(identityManager.toJSON());
+    if (!serialized) throw new Error('ArcGIS credential state could not be serialized.');
+    window.localStorage.setItem(identityStorageKey, serialized);
+  }
 
   function registerSuspensionHandlers() {
     const lifecycle = microsoftTeams.app.lifecycle;
@@ -38,7 +64,15 @@ export function startTeamsHost(identityManager) {
     frame.hidden = true;
     frame.removeAttribute('src');
     identityManager.destroyCredentials();
-    error.textContent = reason === 'expired' ? 'Your session expired. Please sign in again.' : '';
+    let storageError = false;
+    try {
+      window.localStorage.removeItem(identityStorageKey);
+    } catch {
+      storageError = true;
+    }
+    error.textContent = storageError
+      ? 'Signed out in this tab, but the saved ArcGIS session could not be cleared from browser storage.'
+      : reason === 'expired' ? 'Your session expired. Please sign in again.' : '';
     gate.hidden = false;
     button.disabled = false;
   }
@@ -67,15 +101,17 @@ export function startTeamsHost(identityManager) {
     error.textContent = suspensionWarning;
     try {
       const credential = await signInToTeams(identityManager);
+      saveIdentity();
       openApp(credential);
     } catch {
-      error.textContent = [suspensionWarning, 'Sign-in failed or was cancelled. Please try again.'].filter(Boolean).join(' ');
+      identityManager.destroyCredentials();
+      error.textContent = [suspensionWarning, 'Sign-in failed or the browser could not save the session. Please try again.'].filter(Boolean).join(' ');
     } finally {
       button.disabled = false;
     }
   });
 
-  initializeTeams().then(isTeams => {
+  initializeTeams().then(async isTeams => {
     if (!isTeams) throw new Error('Open this test app in Microsoft Teams.');
     registerSuspensionHandlers();
     window.addEventListener('message', createHostMessageHandler({
@@ -83,6 +119,20 @@ export function startTeamsHost(identityManager) {
       getCredential: () => identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`),
       signOut
     }));
+    try {
+      const state = readStoredIdentity();
+      if (state) {
+        const credential = await restoreTeamsCredential(identityManager, state, window.fetch.bind(window));
+        if (credential) {
+          openApp(credential);
+        } else {
+          identityManager.destroyCredentials();
+          window.localStorage.removeItem(identityStorageKey);
+        }
+      }
+    } catch {
+      error.textContent = 'The saved ArcGIS session could not be verified. Sign in again or retry.';
+    }
     button.disabled = false;
   }).catch(() => {
     error.textContent = 'Unable to initialize the Teams test application. Open it in Teams and try again.';

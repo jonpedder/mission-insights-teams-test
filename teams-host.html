@@ -28,7 +28,7 @@
   </section>
   <iframe id="app" title="Mission Insights Teams Test" hidden></iframe>
   <script type="module">
-    import { startTeamsHost } from './src/teams-host.js';
+    import { startTeamsHost } from './src/teams-host.js?v=20261222-1';
     try {
       const { default: identityManager } = await import('https://js.arcgis.com/5.0/@arcgis/core/identity/IdentityManager.js');
       startTeamsHost(identityManager);

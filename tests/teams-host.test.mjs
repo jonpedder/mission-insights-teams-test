@@ -12,13 +12,14 @@ function storage() {
   };
 }
 
-test('host opens after authentication and closes the app when the credential expires', async () => {
+test('host saves and restores SDK credentials, then closes the app when the credential expires', async () => {
   const original = {
     window: globalThis.window, document: globalThis.document, location: globalThis.location,
     microsoftTeams: globalThis.microsoftTeams, fetch: globalThis.fetch,
     setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: Date.now
   };
   const timers = new Map();
+  const savedSessions = storage();
   let time = 1700000000000;
   let nextTimer = 0;
   let credential;
@@ -30,7 +31,11 @@ test('host opens after authentication and closes the app when the credential exp
   const identityManager = {
     registerToken(token) { credential = { ...token, destroy() { credential = null; } }; },
     findCredential() { return credential; },
-    destroyCredentials() { credential = null; }
+    destroyCredentials() { credential = null; },
+    toJSON() { return credential ? { credential: { ...credential, destroy: undefined } } : {}; },
+    initialize(state) {
+      credential = state.credential ? { ...state.credential, destroy() { credential = null; } } : null;
+    }
   };
   const button = { disabled: true, addEventListener(type, handler) { this.handler = handler; } };
   const frame = { hidden: true, removeAttribute(name) { if (name === 'src') delete this.src; } };
@@ -65,7 +70,7 @@ test('host opens after authentication and closes the app when the credential exp
     globalThis.microsoftTeams = teams;
     globalThis.fetch = fetcher;
     globalThis.window = {
-      self: {}, top: {}, location, localStorage: storage(), crypto: webcrypto, fetch: fetcher,
+      self: {}, top: {}, location, localStorage: savedSessions, crypto: webcrypto, fetch: fetcher,
       require: (modules, resolve) => resolve(identityManager), addEventListener() {}
     };
     globalThis.setTimeout = (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; };
@@ -83,6 +88,19 @@ test('host opens after authentication and closes the app when the credential exp
     assert.equal(frame.hidden, false);
     assert.equal(elements.gate.hidden, true);
     assert.match(frame.src, /arcgis-auth-origin=/);
+    assert.ok(savedSessions.getItem('mission-insights-teams-test-identity-v1'));
+
+    credential = null;
+    timers.clear();
+    frame.hidden = true;
+    elements.gate.hidden = false;
+    button.disabled = true;
+    startTeamsHost(identityManager);
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(frame.hidden, false);
+    assert.equal(elements.gate.hidden, true);
+
     const activeFrameUrl = frame.src;
     const resume = onResume;
     resume({ contentUrl: location.href, entityId: 'mission-insights-teams-test' });
@@ -90,8 +108,8 @@ test('host opens after authentication and closes the app when the credential exp
     assert.equal(frame.hidden, false);
     assert.equal(elements.gate.hidden, true);
     assert.equal(resumeNotifications, 1);
-    assert.equal(beforeSuspendRegistrations, 2);
-    assert.equal(onResumeRegistrations, 2);
+    assert.equal(beforeSuspendRegistrations, 3);
+    assert.equal(onResumeRegistrations, 3);
     const timer = [...timers.values()].find(entry => entry.delay === 3570000);
     assert.ok(timer);
     time += timer.delay;
@@ -101,6 +119,7 @@ test('host opens after authentication and closes the app when the credential exp
     assert.equal(elements.gate.hidden, false);
     assert.match(elements.error.textContent, /session expired/i);
     assert.equal(credential, null);
+    assert.equal(savedSessions.getItem('mission-insights-teams-test-identity-v1'), null);
   } finally {
     Object.assign(globalThis, {
       window: original.window, document: original.document, location: original.location,
