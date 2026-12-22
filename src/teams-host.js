@@ -4,6 +4,10 @@ import { createHostMessageHandler } from './teams-host-bridge.js';
 
 const identityStorageKey = 'mission-insights-teams-test-identity-v1';
 
+export function startupMark(step) {
+  console.info(`[Mission host startup] ${step} at ${Math.round(performance.now())} ms`);
+}
+
 export function startTeamsHost(identityManager) {
   const gate = document.getElementById('gate');
   const frame = document.getElementById('app');
@@ -92,9 +96,14 @@ export function startTeamsHost(identityManager) {
     url.searchParams.set('arcgis-auth-origin', location.origin);
     url.searchParams.set('arcgis-auth-portal', `${teamsOAuth.portalUrl}/sharing/rest`);
     frame.src = url.href;
+    startupMark('Operations iframe requested');
     gate.hidden = true;
     frame.hidden = false;
   }
+
+  frame.addEventListener('load', () => {
+    if (frame.getAttribute('src')) startupMark('Operations iframe loaded');
+  });
 
   button.addEventListener('click', async () => {
     button.disabled = true;
@@ -112,6 +121,7 @@ export function startTeamsHost(identityManager) {
   });
 
   initializeTeams().then(async isTeams => {
+    startupMark('Teams initialized');
     if (!isTeams) throw new Error('Open this test app in Microsoft Teams.');
     registerSuspensionHandlers();
     window.addEventListener('message', createHostMessageHandler({
@@ -123,6 +133,7 @@ export function startTeamsHost(identityManager) {
       const state = readStoredIdentity();
       if (state) {
         const credential = await restoreTeamsCredential(identityManager, state, window.fetch.bind(window));
+        startupMark('saved credential verified');
         if (credential) {
           openApp(credential);
         } else {

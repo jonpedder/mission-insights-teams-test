@@ -28,9 +28,11 @@
   </section>
   <iframe id="app" title="Mission Insights Teams Test" hidden></iframe>
   <script type="module">
-    import { startTeamsHost } from './src/teams-host.js?v=20261222-1';
+    import { startTeamsHost, startupMark } from './src/teams-host.js?v=20261222-2';
+    startupMark('host script ready');
     try {
       const { default: identityManager } = await import('https://js.arcgis.com/5.0/@arcgis/core/identity/IdentityManager.js');
+      startupMark('ArcGIS IdentityManager loaded');
       startTeamsHost(identityManager);
     } catch {
       document.getElementById('error').textContent = 'Unable to load ArcGIS sign-in. Reload the page or contact the app owner.';

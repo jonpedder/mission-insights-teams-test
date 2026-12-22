@@ -42,6 +42,8 @@ if(!['http:','https:'].includes(location.protocol)){location.replace(CANONICAL_A
 const PORTAL='https://publicsafety.maps.arcgis.com';
 const WEBMAP_ID='7158f6e6b09d4ff4b3cbae7c9410747f';
 const APP_ID='OnRVxBaRGnhG4PpA';
+const startupMark=step=>console.info('[Mission startup] '+step+' at '+Math.round(performance.now())+' ms');
+startupMark('Operations script ready');
 let appSettings=loadSettings();
 const WFM_BASE='https://workflow.arcgis.com/SdBwj74JF24xKhpX/107ce7ab64494cdf837490fd0c7b3cbf';
 const WFM_TEMPLATE='FkGUEznHSqWukSFzDxeC4w';
@@ -69,6 +71,7 @@ async function authenticate(interactive=false){
   try{
     if(teamsMode&&!interactive){$('authLoading').hidden=true;$('signInBtn').hidden=false;return}
     state.credential=teamsMode?await signInToTeams(IdentityManager):interactive?await IdentityManager.getCredential(PORTAL+'/sharing'):await IdentityManager.checkSignInStatus(PORTAL+'/sharing');
+        startupMark('credential ready');
     const hosted=isHostedPage();
     if(!hosted)await loadAuthenticatedUser();
     $('authScreen').hidden=true;
@@ -128,6 +131,7 @@ async function init(){
   const extent=(xmin,ymin,xmax,ymax)=>new Extent({xmin,ymin,xmax,ymax,spatialReference:{wkid:4326}}),californiaExtent=extent(-124.6,32.4,-114.0,42.1);
   map=new WebMap({portalItem:{id:WEBMAP_ID,portal:{url:PORTAL}}});
   await map.loadAll();
+  startupMark('Web Map and layers loaded');
   originalBasemap=map.basemap?.clone();
   applyConfiguredBasemap();
   layer=map.layers.find(x=>x.title==='Watch Alerts');
@@ -144,6 +148,7 @@ async function init(){
   window.__esriLayers={'Watch Alerts':layer,'Watch Areas':watchAreasLayer};
   window.__app={incidents,state,colors,layer,watchAreasLayer,webmapId:WEBMAP_ID,refresh:()=>loadAlerts(true)};
   await view.when();
+  startupMark('map view ready');
   const expandWidget=(content,icon,label)=>new Expand({view,content,expandIcon:icon,expandTooltip:label,group:'map-tools'});
   const layerList=new LayerList({view}),basemapGallery=new BasemapGallery({view}),home=new Home({view,viewpoint:new Viewpoint({targetGeometry:californiaExtent})}),search=new Search({view}),analysis=createAnalysisPanel(view),webMapAnalysis=createWebMapAnalysisPanel(view),measurement=analysis.measurement,bookmarks=new Bookmarks({view,bookmarks:[new Bookmark({name:'California',viewpoint:{targetGeometry:californiaExtent}}),new Bookmark({name:'Northern California',viewpoint:{targetGeometry:extent(-124.6,36.8,-119.0,42.1)}}),new Bookmark({name:'Central California',viewpoint:{targetGeometry:extent(-123.2,34.5,-117.8,38.8)}}),new Bookmark({name:'Southern California',viewpoint:{targetGeometry:extent(-121.0,32.4,-114.0,35.8)}})]});
   view.ui.add(home,'top-left');
@@ -153,7 +158,9 @@ async function init(){
   view.ui.add([expandWidget(layerList,'layers','Layers'),expandWidget(basemapGallery,'basemap','Basemaps'),expandWidget(bookmarks,'bookmark','Bookmarks'),expandWidget(analysis.panel,'measure','Measure'),webMapAnalysisExpand],'top-right');
   window.__app.widgets={layerList,basemapGallery,home,search,bookmarks,measurement,webMapAnalysisExpand};
   layerView=await view.whenLayerView(layer);
+  startupMark('Watch Alerts layer view ready');
   await loadAlerts(false,where);
+  startupMark('alerts loaded');
   startAutoRefresh();
   await view.goTo(californiaExtent,{duration:0});
   view.on('click',async e=>{const h=await view.hitTest(e,{include:layer}),g=h.results.find(r=>r.graphic?.layer===layer)?.graphic;if(g)selectIncident(String(g.attributes.alertid||g.attributes.globalid||g.attributes.objectid),false)});

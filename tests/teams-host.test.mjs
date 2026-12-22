@@ -38,7 +38,7 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     }
   };
   const button = { disabled: true, addEventListener(type, handler) { this.handler = handler; } };
-  const frame = { hidden: true, removeAttribute(name) { if (name === 'src') delete this.src; } };
+  const frame = { hidden: true, addEventListener() {}, getAttribute(name) { return this[name]; }, removeAttribute(name) { if (name === 'src') delete this.src; } };
   const elements = { gate: { hidden: false }, app: frame, signIn: button, error: { textContent: '' } };
   const popup = storage();
   const teams = {

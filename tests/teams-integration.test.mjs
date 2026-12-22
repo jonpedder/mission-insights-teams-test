@@ -136,6 +136,7 @@ test("hosted Operations starts the map after authentication without waiting for 
     teamsMode: false,
     IdentityManager: { checkSignInStatus: () => credential },
     PORTAL: "https://example.com",
+    startupMark: () => {},
     state: {},
     isHostedPage: () => true,
     loadAuthenticatedUser: () => profile,
