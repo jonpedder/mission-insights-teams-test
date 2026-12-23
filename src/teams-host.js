@@ -1,6 +1,6 @@
 import { initializeTeams, renewTeamsCredential, restoreTeamsCredential, signInToTeams } from './teams-auth.js?v=20261223-1';
 import { hasTeamsRefreshSession, revokeTeamsOAuthSession, teamsOAuth } from './teams-oauth.js?v=20261223-1';
-import { createHostMessageHandler } from './teams-host-bridge.js';
+import { createHostMessageHandler } from './teams-host-bridge.js?v=20261223-2';
 
 const identityStorageKey = 'mission-insights-teams-test-identity-v1';
 const renewalLead = 5 * 60 * 1000;
@@ -20,6 +20,7 @@ export function startTeamsHost(identityManager) {
   let expiryTimer;
   let suspensionWarning = '';
   let sessionGeneration = 0;
+  let renewal = null;
 
   const currentCredential = () => identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`);
   const fetcher = window.fetch.bind(window);
@@ -61,6 +62,7 @@ export function startTeamsHost(identityManager) {
       lifecycle.registerOnResumeHandler(() => {
         registerSuspensionHandlers();
         microsoftTeams.app.notifySuccess();
+        checkSessionOnReturn();
       });
       suspensionWarning = '';
     } catch {
@@ -100,11 +102,60 @@ export function startTeamsHost(identityManager) {
     }
   }
 
+  function hasUsableCredential(credential) {
+    return Boolean(credential?.token) && Number.isFinite(credential.expires) && credential.expires > Date.now() + 30000;
+  }
+
+  // Shares one refresh request between the renewal timer, resume checks and Operations credential requests.
+  function renewSession() {
+    if (!renewal) {
+      const generation = sessionGeneration;
+      renewal = renewTeamsCredential(identityManager, window.localStorage, fetcher, () => generation === sessionGeneration)
+        .then(credential => {
+          if (!credential || generation !== sessionGeneration) return null;
+          saveIdentity();
+          return credential;
+        })
+        .finally(() => { renewal = null; });
+    }
+    return renewal;
+  }
+
+  // Browsers can delay or freeze timers in background tabs, so an expired token is renewed before signing out.
+  async function recoverExpiredSession() {
+    const generation = sessionGeneration;
+    let credential;
+    try {
+      credential = await renewSession();
+    } catch (failure) {
+      // ArcGIS could not be reached; keep the refresh token and try again shortly.
+      if (generation === sessionGeneration) {
+        clearTimeout(expiryTimer);
+        expiryTimer = setTimeout(() => scheduleSession(), renewalRetryDelay);
+      }
+      throw failure;
+    }
+    if (generation !== sessionGeneration) return null;
+    if (credential) return scheduleSession() ? credential : null;
+    signOut('expired');
+    return null;
+  }
+
+  function getSessionCredential() {
+    const credential = currentCredential();
+    if (hasUsableCredential(credential)) return credential;
+    return canRenew() ? recoverExpiredSession() : null;
+  }
+
   function scheduleSession(retryDelay = 0) {
     clearTimeout(expiryTimer);
     const credential = currentCredential();
     const remaining = (credential?.expires ?? 0) - Date.now() - 30000;
     if (!credential || !(remaining > 0)) {
+      if (canRenew()) {
+        recoverExpiredSession().catch(() => {});
+        return true;
+      }
       signOut('expired');
       return false;
     }
@@ -117,8 +168,7 @@ export function startTeamsHost(identityManager) {
     expiryTimer = setTimeout(async () => {
       let renewed;
       try {
-        renewed = await renewTeamsCredential(identityManager, window.localStorage, fetcher, () => generation === sessionGeneration);
-        if (renewed && generation === sessionGeneration) saveIdentity();
+        renewed = await renewSession();
       } catch {
         if (generation === sessionGeneration) scheduleSession(renewalRetryDelay);
         return;
@@ -126,6 +176,10 @@ export function startTeamsHost(identityManager) {
       if (generation === sessionGeneration) scheduleSession(renewed ? 0 : Infinity);
     }, Math.min(renewIn, 2147483647));
     return true;
+  }
+
+  function checkSessionOnReturn() {
+    if (!frame.hidden && frame.getAttribute('src')) scheduleSession();
   }
 
   function openApp() {
@@ -164,9 +218,13 @@ export function startTeamsHost(identityManager) {
     registerSuspensionHandlers();
     window.addEventListener('message', createHostMessageHandler({
       frame, origin: location.origin, allowedPaths: paths,
-      getCredential: () => identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`),
+      getCredential: getSessionCredential,
+      getSessionId: () => sessionGeneration,
       signOut
     }));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkSessionOnReturn();
+    });
     try {
       const state = readStoredIdentity();
       let credential = null;

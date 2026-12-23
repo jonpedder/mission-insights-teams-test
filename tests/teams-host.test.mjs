@@ -28,6 +28,7 @@ test('host saves and restores SDK credentials, then closes the app when the cred
   let beforeSuspendRegistrations = 0;
   let onResumeRegistrations = 0;
   let resumeNotifications = 0;
+  let visibilityHandler;
   const identityManager = {
     registerToken(token) { credential = { ...token, destroy() { credential = null; } }; },
     findCredential() { return credential; },
@@ -62,8 +63,10 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     } }
   };
   let refreshResponse = { access_token: 'renewed-token', expires_in: 1800 };
+  let networkDown = false;
   const fetcher = async (url, options) => {
     if (url.endsWith('/oauth2/token')) {
+      if (networkDown) throw new TypeError('Failed to fetch');
       const grant = options.body.get('grant_type');
       return { ok: true, json: async () => grant === 'refresh_token'
         ? refreshResponse
@@ -74,7 +77,11 @@ test('host saves and restores SDK credentials, then closes the app when the cred
   };
   try {
     globalThis.location = new URL('https://jonpedder.github.io/mission-insights-teams-test/teams-host.html');
-    globalThis.document = { getElementById: id => elements[id] };
+    globalThis.document = {
+      getElementById: id => elements[id],
+      visibilityState: 'visible',
+      addEventListener(type, handler) { if (type === 'visibilitychange') visibilityHandler = handler; }
+    };
     globalThis.microsoftTeams = teams;
     globalThis.fetch = fetcher;
     globalThis.window = {
@@ -130,6 +137,40 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     assert.equal(credential.userId, 'test-user');
     assert.equal(frame.src, activeFrameUrl);
     assert.match(savedSessions.getItem('mission-insights-teams-test-identity-v1'), /renewed-token/);
+
+    // A frozen background tab can miss the renewal timer; returning after expiry renews instead of signing out.
+    timers.clear();
+    time = credential.expires + 60000;
+    refreshResponse = { access_token: 'late-renewed-token', expires_in: 1800 };
+    visibilityHandler();
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(credential.token, 'late-renewed-token');
+    assert.equal(frame.src, activeFrameUrl);
+    assert.equal(frame.hidden, false);
+    assert.equal(elements.gate.hidden, true);
+    assert.equal(elements.error.textContent, '');
+
+    // If ArcGIS cannot be reached on return, the host keeps the session and retries a minute later.
+    timers.clear();
+    time = credential.expires + 60000;
+    networkDown = true;
+    visibilityHandler();
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elements.gate.hidden, true);
+    assert.equal(frame.src, activeFrameUrl);
+    assert.ok(savedSessions.getItem('mission-insights-teams-test-arcgis-refresh-v1'));
+    const retry = [...timers.values()].find(entry => entry.delay === 60000);
+    assert.ok(retry);
+    timers.clear();
+    networkDown = false;
+    refreshResponse = { access_token: 'retried-token', expires_in: 1800 };
+    retry.fn();
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(credential.token, 'retried-token');
+    assert.equal(elements.gate.hidden, true);
 
     // When ArcGIS refuses the refresh token, the session ends at expiry.
     refreshResponse = { error: { code: 400, error: 'invalid_grant' } };
