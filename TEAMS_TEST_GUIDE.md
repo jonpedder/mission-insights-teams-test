@@ -42,4 +42,8 @@ After that change, the app owner reported fast loading of the map layers and ale
 
 A restored-session run measured about 1.3 seconds in the host and about 5.5 seconds in Operations; loading every Web Map layer before creating the map took about 3.2 seconds. Operations now loads only the Web Map and Watch Alerts layer before creating the map, lets the map load other layers while drawing, and queries alerts while the Watch Alerts layer view is created.
 
+An 8:23 a.m. test on 2026-12-23 in Teams on the web failed: Mission Insights, left open in the background after a 7:46 a.m. sign-in, showed "Your session expired" even though a refresh restored the session. The host now tries the refresh token before signing out (`a90df5f`). After that change, the app owner restarted both test apps at 8:36 a.m. and left the tabs in the background. At about 9:25 a.m., after their 30-minute access tokens had expired, both apps reopened on a tab switch without a sign-in prompt. Teams desktop, full Teams restart, and refresh-token expiry after 12 hours were not retested with this build.
+
+In Teams desktop, the app owner signed in to both test apps at 9:28 a.m. and left them in the background. At about 10:34 a.m., both reopened on a tab switch without a sign-in prompt. Mission Insights loaded quickly; Asset Management took a few seconds to load its layers. A full Teams restart and refresh-token expiry after 12 hours remain untested.
+
 Private and shared channels, including external-member access, remain untested. The account used for testing was not confirmed to be read-only; the test app's client-side safeguards do not replace service permissions.
