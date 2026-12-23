@@ -1,8 +1,10 @@
-import { initializeTeams, restoreTeamsCredential, signInToTeams } from './teams-auth.js';
-import { teamsOAuth } from './teams-oauth.js';
+import { initializeTeams, renewTeamsCredential, restoreTeamsCredential, signInToTeams } from './teams-auth.js?v=20261223-1';
+import { hasTeamsRefreshSession, revokeTeamsOAuthSession, teamsOAuth } from './teams-oauth.js?v=20261223-1';
 import { createHostMessageHandler } from './teams-host-bridge.js';
 
 const identityStorageKey = 'mission-insights-teams-test-identity-v1';
+const renewalLead = 5 * 60 * 1000;
+const renewalRetryDelay = 60 * 1000;
 
 export function startupMark(step) {
   console.info(`[Mission host startup] ${step} at ${Math.round(performance.now())} ms`);
@@ -17,6 +19,10 @@ export function startTeamsHost(identityManager) {
   const paths = ['index.html', 'approval.html', 'settings.html'].map(name => new URL(name, base).pathname);
   let expiryTimer;
   let suspensionWarning = '';
+  let sessionGeneration = 0;
+
+  const currentCredential = () => identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`);
+  const fetcher = window.fetch.bind(window);
 
   function readStoredIdentity() {
     const serialized = window.localStorage.getItem(identityStorageKey);
@@ -64,6 +70,7 @@ export function startTeamsHost(identityManager) {
   }
 
   function signOut(reason) {
+    sessionGeneration += 1;
     clearTimeout(expiryTimer);
     frame.hidden = true;
     frame.removeAttribute('src');
@@ -79,19 +86,50 @@ export function startTeamsHost(identityManager) {
       : reason === 'expired' ? 'Your session expired. Please sign in again.' : '';
     gate.hidden = false;
     button.disabled = false;
+    if (reason === 'expired') return;
+    revokeTeamsOAuthSession({ storage: window.localStorage, fetcher }).catch(() => {
+      error.textContent = 'You are signed out of this tab, but ArcGIS token revocation could not be confirmed.';
+    });
   }
 
-  function openApp(credential) {
-    const checkExpiry = () => {
-      const remaining = credential.expires - Date.now() - 30000;
-      if (remaining <= 0) {
-        signOut('expired');
-        return false;
-      }
-      expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 2147483647));
+  function canRenew() {
+    try {
+      return hasTeamsRefreshSession(window.localStorage);
+    } catch {
+      return false;
+    }
+  }
+
+  function scheduleSession(retryDelay = 0) {
+    clearTimeout(expiryTimer);
+    const credential = currentCredential();
+    const remaining = (credential?.expires ?? 0) - Date.now() - 30000;
+    if (!credential || !(remaining > 0)) {
+      signOut('expired');
+      return false;
+    }
+    const renewIn = canRenew() ? Math.max(retryDelay, remaining + 30000 - renewalLead) : Infinity;
+    if (renewIn >= remaining) {
+      expiryTimer = setTimeout(() => scheduleSession(), Math.min(remaining, 2147483647));
       return true;
-    };
-    if (!checkExpiry()) return;
+    }
+    const generation = sessionGeneration;
+    expiryTimer = setTimeout(async () => {
+      let renewed;
+      try {
+        renewed = await renewTeamsCredential(identityManager, window.localStorage, fetcher, () => generation === sessionGeneration);
+        if (renewed && generation === sessionGeneration) saveIdentity();
+      } catch {
+        if (generation === sessionGeneration) scheduleSession(renewalRetryDelay);
+        return;
+      }
+      if (generation === sessionGeneration) scheduleSession(renewed ? 0 : Infinity);
+    }, Math.min(renewIn, 2147483647));
+    return true;
+  }
+
+  function openApp() {
+    if (!scheduleSession()) return;
     const url = new URL('index.html', base);
     url.searchParams.set('arcgis-auth-origin', location.origin);
     url.searchParams.set('arcgis-auth-portal', `${teamsOAuth.portalUrl}/sharing/rest`);
@@ -109,7 +147,7 @@ export function startTeamsHost(identityManager) {
     button.disabled = true;
     error.textContent = suspensionWarning;
     try {
-      const credential = await signInToTeams(identityManager);
+      const credential = await signInToTeams(identityManager, { refreshStorage: window.localStorage });
       saveIdentity();
       openApp(credential);
     } catch {
@@ -131,16 +169,21 @@ export function startTeamsHost(identityManager) {
     }));
     try {
       const state = readStoredIdentity();
+      let credential = null;
       if (state) {
-        const credential = await restoreTeamsCredential(identityManager, state, window.fetch.bind(window));
+        credential = await restoreTeamsCredential(identityManager, state, fetcher);
         startupMark('saved credential verified');
-        if (credential) {
-          openApp(credential);
-        } else {
+        if (!credential) {
           identityManager.destroyCredentials();
           window.localStorage.removeItem(identityStorageKey);
         }
       }
+      if (!credential && canRenew()) {
+        credential = await renewTeamsCredential(identityManager, window.localStorage, fetcher);
+        startupMark('credential renewed');
+        if (credential) saveIdentity();
+      }
+      if (credential) openApp(credential);
     } catch {
       error.textContent = 'The saved ArcGIS session could not be verified. Sign in again or retry.';
     }

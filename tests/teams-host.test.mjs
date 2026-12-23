@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { consumeTeamsOAuthResult, prepareTeamsOAuthPopup } from '../src/teams-oauth.js';
+import { consumeTeamsOAuthResult, getTeamsAuthorizeUrl, prepareTeamsOAuthPopup, storeTeamsRefreshSession, teamsOAuth } from '../src/teams-oauth.js';
 
 function storage() {
   const entries = new Map();
@@ -61,9 +61,17 @@ test('host saves and restores SDK credentials, then closes the app when the cred
       return consumeTeamsOAuthResult(popup, `?state=${state}&code=test-code`);
     } }
   };
-  const fetcher = async url => url.endsWith('/oauth2/token')
-    ? { ok: true, json: async () => ({ access_token: 'test-token', expires_in: 3600 }) }
-    : { ok: true, json: async () => ({ username: 'test-user' }) };
+  let refreshResponse = { access_token: 'renewed-token', expires_in: 1800 };
+  const fetcher = async (url, options) => {
+    if (url.endsWith('/oauth2/token')) {
+      const grant = options.body.get('grant_type');
+      return { ok: true, json: async () => grant === 'refresh_token'
+        ? refreshResponse
+        : { access_token: 'test-token', expires_in: 3600, refresh_token: 'test-refresh', refresh_token_expires_in: 43200 } };
+    }
+    if (url.endsWith('/oauth2/revokeToken')) return { ok: true, json: async () => ({ success: true }) };
+    return { ok: true, json: async () => ({ username: 'test-user' }) };
+  };
   try {
     globalThis.location = new URL('https://jonpedder.github.io/mission-insights-teams-test/teams-host.html');
     globalThis.document = { getElementById: id => elements[id] };
@@ -110,7 +118,28 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     assert.equal(resumeNotifications, 1);
     assert.equal(beforeSuspendRegistrations, 3);
     assert.equal(onResumeRegistrations, 3);
-    const timer = [...timers.values()].find(entry => entry.delay === 3570000);
+    assert.ok(savedSessions.getItem('mission-insights-teams-test-arcgis-refresh-v1'));
+
+    // Five minutes before expiry the host swaps in a renewed token without reloading Operations.
+    const renewal = [...timers.values()].find(entry => entry.delay === 3300000);
+    assert.ok(renewal);
+    timers.clear();
+    time += renewal.delay;
+    await renewal.fn();
+    assert.equal(credential.token, 'renewed-token');
+    assert.equal(credential.userId, 'test-user');
+    assert.equal(frame.src, activeFrameUrl);
+    assert.match(savedSessions.getItem('mission-insights-teams-test-identity-v1'), /renewed-token/);
+
+    // When ArcGIS refuses the refresh token, the session ends at expiry.
+    refreshResponse = { error: { code: 400, error: 'invalid_grant' } };
+    const failedRenewal = [...timers.values()].find(entry => entry.delay === 1500000);
+    assert.ok(failedRenewal);
+    timers.clear();
+    time += failedRenewal.delay;
+    await failedRenewal.fn();
+    assert.equal(savedSessions.getItem('mission-insights-teams-test-arcgis-refresh-v1'), null);
+    const timer = [...timers.values()].find(entry => entry.delay === 270000);
     assert.ok(timer);
     time += timer.delay;
     timer.fn();
@@ -128,4 +157,19 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     });
     Date.now = original.now;
   }
+});
+
+test('Teams sign-in asks ArcGIS for a 12-hour refresh token and never saves a longer one', () => {
+  const popup = storage();
+  const state = 'a'.repeat(43);
+  prepareTeamsOAuthPopup(popup, `#${state}.${'b'.repeat(43)}.${Date.now()}`);
+  assert.equal(new URL(getTeamsAuthorizeUrl(popup, state)).searchParams.get('expiration'), '720');
+
+  const saved = storage();
+  assert.equal(storeTeamsRefreshSession(saved, {
+    portalUrl: teamsOAuth.portalUrl, clientId: teamsOAuth.clientId,
+    refreshToken: 'test-refresh', refreshExpiresAt: Date.now() + 14 * 24 * 3600000
+  }), true);
+  const { expiresAt } = JSON.parse(saved.getItem('mission-insights-teams-test-arcgis-refresh-v1'));
+  assert.ok(expiresAt <= Date.now() + 12 * 3600000);
 });

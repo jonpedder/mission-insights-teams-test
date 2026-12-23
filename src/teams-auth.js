@@ -1,4 +1,4 @@
-import { authenticateTeamsOAuth, teamsOAuth } from "./teams-oauth.js";
+import { authenticateTeamsOAuth, restoreTeamsOAuthSession, storeTeamsRefreshSession, teamsOAuth } from "./teams-oauth.js?v=20261223-1";
 
 export async function initializeTeams() {
   if (window.self === window.top) return false;
@@ -54,7 +54,7 @@ export async function restoreTeamsCredential(identityManager, state, fetcher = g
   return credential;
 }
 
-export async function signInToTeams(identityManager) {
+export async function signInToTeams(identityManager, { refreshStorage } = {}) {
   const result = await authenticateTeamsOAuth({
     teams: microsoftTeams,
     storage: window.localStorage,
@@ -62,6 +62,25 @@ export async function signInToTeams(identityManager) {
     fetcher: window.fetch.bind(window),
     origin: window.location.origin
   });
+  const credential = await registerVerifiedCredential(identityManager, result, window.fetch.bind(window));
+  if (refreshStorage && !storeTeamsRefreshSession(refreshStorage, result)) {
+    credential.destroy();
+    throw new Error("ArcGIS did not provide a usable refresh credential.");
+  }
+  return credential;
+}
+
+export async function renewTeamsCredential(identityManager, storage, fetcher = globalThis.fetch, isCurrent = () => true) {
+  const userId = identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`)?.userId;
+  const result = await restoreTeamsOAuthSession({ storage, fetcher });
+  if (!result || !isCurrent()) return null;
+  if (!userId) return registerVerifiedCredential(identityManager, result, fetcher);
+  const credential = registerCredential(identityManager, result);
+  credential.userId = userId;
+  return credential;
+}
+
+function registerCredential(identityManager, result) {
   if (result.portalUrl !== teamsOAuth.portalUrl || result.clientId !== teamsOAuth.clientId ||
       typeof result.accessToken !== "string" || !result.accessToken ||
       !Number.isFinite(result.expiresAt) || result.expiresAt <= Date.now() + 30000) {
@@ -77,8 +96,13 @@ export async function signInToTeams(identityManager) {
   if (!credential || credential.token !== result.accessToken) {
     throw new Error("ArcGIS credential registration failed.");
   }
+  return credential;
+}
+
+async function registerVerifiedCredential(identityManager, result, fetcher) {
+  const credential = registerCredential(identityManager, result);
   try {
-    const username = await getArcGISUsername(credential, window.fetch.bind(window));
+    const username = await getArcGISUsername(credential, fetcher);
     if (!username ||
         identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`) !== credential ||
         !Number.isFinite(credential.expires) || credential.expires <= Date.now()) {
