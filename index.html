@@ -130,7 +130,9 @@ async function init(){
   layer.definitionExpression=where;
   layer.outFields=['*'];
   layer.popupTemplate={title:'{expression/popupTitle}',expressionInfos:[{name:'popupTitle',title:'Popup title',expression:"return DefaultValue($feature.alerttype, 'Watch Alert');"}],outFields:['*'],content:popupContent};
-  view=new MapView({container:'viewDiv',map,popup:{dockEnabled:false,dockOptions:{position:'bottom-right',buttonEnabled:true}}});
+  // Query alerts while the view starts so the queue and map fill in together.
+  const alertsLoaded=loadAlerts(false,where).then(()=>startupMark('alerts loaded'));
+  view=new MapView({container:'viewDiv',map,viewpoint:new Viewpoint({targetGeometry:californiaExtent}),popup:{dockEnabled:false,dockOptions:{position:'bottom-right',buttonEnabled:true}}});
   window.__esriView=view;
   window.__esriMap=map;
   window.__esriLayers={'Watch Alerts':layer,'Watch Areas':watchAreasLayer};
@@ -148,9 +150,8 @@ async function init(){
   window.__app.widgets={layerList,basemapGallery,home,search,bookmarks,measurement,webMapAnalysisExpand};
   // The alert query does not need the layer view; refresh() applies the map filter once it exists.
   const layerViewReady=view.whenLayerView(layer).then(lv=>{layerView=lv;startupMark('Watch Alerts layer view ready');if(state.lastRefresh)refresh()});
-  await Promise.all([loadAlerts(false,where).then(()=>startupMark('alerts loaded')),layerViewReady]);
+  await Promise.all([alertsLoaded,layerViewReady]);
   startAutoRefresh();
-  await view.goTo(californiaExtent,{duration:0});
   view.on('click',async e=>{const h=await view.hitTest(e,{include:layer}),g=h.results.find(r=>r.graphic?.layer===layer)?.graphic;if(g)selectIncident(String(g.attributes.alertid||g.attributes.globalid||g.attributes.objectid),false)});
 }
 async function loadAlerts(force=false,where=alertWhere(state.hours)){if(refreshing||!layer)return;refreshing=true;state.nextRefresh=null;updateCountdown();try{if(layer.definitionExpression!==where)layer.definitionExpression=where;if(force)await layer.refresh();const result=await layer.queryFeatures({where,outFields:alertFeatureFields,returnGeometry:true,orderByFields:['alertstarttime DESC'],cacheHint:false});incidents=result.features.map(mapFeature).sort((a,b)=>(b.startedAt-a.startedAt)||(b.oid-a.oid));window.__app.incidents=incidents;const sel=$('categoryFilter'),chosen=new Set(state.category),categories=[...new Set(incidents.map(d=>d.category))].sort();state.category=state.category.filter(c=>categories.includes(c));sel.innerHTML='<option value=""'+(state.category.length?'':' selected')+'>All categories</option>'+categories.map(c=>'<option'+(chosen.has(c)?' selected':'')+'>'+esc(c)+'</option>').join('');const sourceSel=$('sourceFilter'),chosenSources=new Set(state.source),sources=[...new Set(incidents.map(d=>d.source))].sort();state.source=state.source.filter(s=>sources.includes(s));sourceSel.innerHTML='<option value=""'+(state.source.length?'':' selected')+'>All sources</option>'+sources.map(s=>'<option'+(chosenSources.has(s)?' selected':'')+'>'+esc(s)+'</option>').join('');state.lastRefresh=new Date();state.refreshError=false;refresh();$('reportType').disabled=false;if(!$('reportType').value&&appSettings.reportDefaults.defaultReport)$('reportType').value=appSettings.reportDefaults.defaultReport;$('exportReportButton').disabled=!$('reportType').value;}catch(error){console.error('Watch Alerts refresh failed',error);state.refreshError=true;$('kpiHealth').textContent='Error';}finally{refreshing=false;scheduleNextRefresh();}}
