@@ -25,5 +25,5 @@ test('all pages start blocked and hosted pages signal host sign-out', async () =
   const settings = await read('settings.html');
   assert.match(settings, /id="authGate"/);
   assert.match(settings, /id="appContent" inert/);
-  assert.match(settings, /src="\.\/src\/settings-auth\.js"/);
+  assert.match(settings, /src="\.\/src\/settings-auth\.js(\?v=[\w-]+)?"/);
 });

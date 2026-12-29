@@ -40,7 +40,7 @@ test('host saves and restores SDK credentials, then closes the app when the cred
   };
   const button = { disabled: true, addEventListener(type, handler) { this.handler = handler; } };
   const frame = { hidden: true, addEventListener() {}, getAttribute(name) { return this[name]; }, removeAttribute(name) { if (name === 'src') delete this.src; } };
-  const elements = { gate: { hidden: false }, app: frame, signIn: button, error: { textContent: '' } };
+  const elements = { gate: { hidden: false, dataset: {} }, app: frame, signIn: button, error: { textContent: '' } };
   const popup = storage();
   const teams = {
     app: {
@@ -93,6 +93,7 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     Date.now = () => time;
     const { startTeamsHost } = await import('../src/teams-host.js');
     startTeamsHost(identityManager);
+    assert.equal(elements.gate.dataset.state, 'signed-out');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(button.disabled, false);
     assert.equal(typeof beforeSuspend, 'function');
@@ -111,6 +112,7 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     elements.gate.hidden = false;
     button.disabled = true;
     startTeamsHost(identityManager);
+    assert.equal(elements.gate.dataset.state, 'restoring');
     await new Promise(resolve => setImmediate(resolve));
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(frame.hidden, false);
@@ -187,6 +189,7 @@ test('host saves and restores SDK credentials, then closes the app when the cred
     assert.equal(frame.hidden, true);
     assert.equal(frame.src, undefined);
     assert.equal(elements.gate.hidden, false);
+    assert.equal(elements.gate.dataset.state, 'signed-out');
     assert.match(elements.error.textContent, /session expired/i);
     assert.equal(credential, null);
     assert.equal(savedSessions.getItem('mission-insights-teams-test-identity-v1'), null);

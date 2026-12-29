@@ -24,6 +24,18 @@ export function startTeamsHost(identityManager) {
 
   const currentCredential = () => identityManager.findCredential(`${teamsOAuth.portalUrl}/sharing`);
   const fetcher = window.fetch.bind(window);
+  const showSignIn = () => { gate.dataset.state = 'signed-out'; };
+
+  function hasSavedSession() {
+    try {
+      return window.localStorage.getItem(identityStorageKey) !== null || hasTeamsRefreshSession(window.localStorage);
+    } catch {
+      return false;
+    }
+  }
+
+  // Shows a restoring message instead of a disabled Sign in button while a saved session is checked.
+  gate.dataset.state = hasSavedSession() ? 'restoring' : 'signed-out';
 
   function readStoredIdentity() {
     const serialized = window.localStorage.getItem(identityStorageKey);
@@ -86,6 +98,7 @@ export function startTeamsHost(identityManager) {
     error.textContent = storageError
       ? 'Signed out in this tab, but the saved ArcGIS session could not be cleared from browser storage.'
       : reason === 'expired' ? 'Your session expired. Please sign in again.' : '';
+    showSignIn();
     gate.hidden = false;
     button.disabled = false;
     if (reason === 'expired') return;
@@ -242,11 +255,14 @@ export function startTeamsHost(identityManager) {
         if (credential) saveIdentity();
       }
       if (credential) openApp(credential);
+      else showSignIn();
     } catch {
+      showSignIn();
       error.textContent = 'The saved ArcGIS session could not be verified. Sign in again or retry.';
     }
     button.disabled = false;
   }).catch(() => {
+    showSignIn();
     error.textContent = 'Unable to initialize the Teams test application. Open it in Teams and try again.';
   });
 }

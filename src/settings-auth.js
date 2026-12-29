@@ -1,4 +1,4 @@
-import { configureGate, showSignedIn, showSignedOut } from './auth-gate.js';
+import { configureGate, showSignedIn, showSignedOut } from './auth-gate.js?v=20261229-1';
 import { isHostedPage } from './teams-child.js';
 import { initializeTeams, signInToTeams } from './teams-auth.js';
 import { teamsOAuth } from './teams-oauth.js';

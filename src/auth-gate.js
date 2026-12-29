@@ -5,6 +5,7 @@ const error = document.getElementById('authGateError');
 
 export function showSignedOut(message = '') {
   content.inert = true;
+  gate.dataset.state = 'signed-out';
   gate.hidden = false;
   error.textContent = message;
 }
