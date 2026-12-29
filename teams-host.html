@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mission Insights Teams Test</title>
   <script src="https://res.cdn.office.net/teams-js/2.19.0/js/MicrosoftTeams.min.js"></script>
+  <script type="module" src="https://js.arcgis.com/5.0/"></script>
   <style>
     html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #071824; color: #f4f7f9; }
     #gate { min-height: 100%; display: grid; place-items: center; }
@@ -42,7 +43,7 @@
     import { startTeamsHost, startupMark } from './src/teams-host.js?v=20261229-1';
     startupMark('host script ready');
     try {
-      const { default: identityManager } = await import('https://js.arcgis.com/5.0/@arcgis/core/identity/IdentityManager.js');
+      const { default: identityManager } = await $arcgis.import('@arcgis/core/identity/IdentityManager.js');
       startupMark('ArcGIS IdentityManager loaded');
       startTeamsHost(identityManager);
     } catch {
