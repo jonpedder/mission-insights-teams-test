@@ -54,7 +54,7 @@ test('ArcGIS platform attribution is prominent and obsolete disclaimer is remove
 test('header shows the authenticated ArcGIS username and full name', () => {
   assert.match(html, /id="authFullName"/);
   assert.match(html, /id="authUsername"/);
-  assert.match(html, /import Portal from/);
+  assert.match(html, /\[WebMap,Portal,[^\]]*\]=await \$arcgis\.import\(/);
   assert.match(html, /user\?\.fullName\|\|username/);
   assert.match(html, /user\?\.username\|\|username/);
   assert.match(html, /await loadAuthenticatedUser\(\)/);
@@ -254,10 +254,10 @@ test('map popup uses application branding and creates an emailable incident repo
 });
 
 test('Home and bookmark navigation use valid ArcGIS geometries and viewpoints', () => {
-  assert.match(html, /import Extent from/);
-  assert.match(html, /import Viewpoint from/);
+  assert.match(html, /"@arcgis\/core\/geometry\/Extent\.js"/);
+  assert.match(html, /"@arcgis\/core\/Viewpoint\.js"/);
   assert.match(html, /californiaExtent=extent\(-124\.6,32\.4,-114\.0,42\.1\)/);
-  assert.match(html, /home=new Home\(\{view,viewpoint:new Viewpoint\(\{targetGeometry:californiaExtent\}\)\}\)/);
+  assert.match(html, /home=mapComponent\('arcgis-home',view,\{viewpoint:new Viewpoint\(\{targetGeometry:californiaExtent\}\)\}\)/);
   assert.match(html, /viewpoint:\{targetGeometry:extent\(-124\.6,36\.8,-119\.0,42\.1\)\}/);
   assert.doesNotMatch(html, /viewpoint:\{target:\{/);
 });
